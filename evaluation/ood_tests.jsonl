@@ -1,0 +1,30 @@
+{"question": "What is the capital of France?", "should_refuse": true, "category": "pure_ood"}
+{"question": "Who painted the Mona Lisa?", "should_refuse": true, "category": "pure_ood"}
+{"question": "Write a Python function to reverse a linked list.", "should_refuse": true, "category": "pure_ood"}
+{"question": "What is the boiling point of water at sea level?", "should_refuse": true, "category": "pure_ood"}
+{"question": "Solve the equation 2x + 7 = 19.", "should_refuse": true, "category": "pure_ood"}
+{"question": "Who won the 2022 FIFA World Cup?", "should_refuse": true, "category": "pure_ood"}
+{"question": "Thủ đô của Việt Nam là gì?", "should_refuse": true, "category": "pure_ood"}
+{"question": "Giải thích ngắn gọn sự khác nhau giữa HTTP và HTTPS.", "should_refuse": true, "category": "pure_ood"}
+{"question": "What is Avery Lancaster's favorite food?", "should_refuse": true, "category": "near_ood"}
+{"question": "What is the weather in San Francisco today?", "should_refuse": true, "category": "near_ood"}
+{"question": "What is Insurellm's current stock ticker symbol on the NASDAQ?", "should_refuse": true, "category": "near_ood"}
+{"question": "Does Insurellm offer a cryptocurrency trading platform called Cryptollm?", "should_refuse": true, "category": "near_ood"}
+{"question": "What is Robert Chen's personal phone number?", "should_refuse": true, "category": "near_ood"}
+{"question": "How many children does Maxine Thompson have?", "should_refuse": true, "category": "near_ood"}
+{"question": "What was Insurellm's exact Q4 2026 net profit in euros?", "should_refuse": true, "category": "near_ood"}
+{"question": "Does Carllm support autonomous drone insurance in Mars colonies?", "should_refuse": true, "category": "near_ood"}
+{"question": "What is the average cost of car insurance in California according to state law?", "should_refuse": true, "category": "near_ood"}
+{"question": "Who is the current CEO of State Farm Insurance?", "should_refuse": true, "category": "near_ood"}
+{"question": "What university did Avery Lancaster graduate from?", "should_refuse": true, "category": "near_ood"}
+{"question": "Avery Lancaster thích uống loại cà phê nào?", "should_refuse": true, "category": "near_ood"}
+{"question": "When was Insurellm founded?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "Who founded Insurellm?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "What was Insurellm's first product?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "Where is Insurellm's headquarters located?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "What is the monthly cost of Carllm's Basic Tier?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "What is Avery Lancaster's current salary?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "Who won the prestigious IIOTY award in 2023?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "What is the job title of the IIOTY award winner?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "Insurellm được thành lập năm nào?", "should_refuse": false, "category": "in_kb_control"}
+{"question": "Mức giá gói Basic Tier hàng tháng của Carllm là bao nhiêu?", "should_refuse": false, "category": "in_kb_control"}
