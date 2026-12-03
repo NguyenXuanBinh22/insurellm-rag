@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Insurellm Expert Assistant — FastAPI + SSE</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --surface: #ffffff;
+            --surface-muted: #f8fafc;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --accent: #ea580c;
+            --accent-hover: #c2410c;
+            --accent-soft: #fff7ed;
+            --user-bg: #0f172a;
+            --user-text: #ffffff;
+            --ok: #16a34a;
+            --err: #dc2626;
+            --radius: 12px;
+            --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-logo {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, #f97316, #ea580c);
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .brand h1 {
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .brand p {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-pill {
+            font-size: 12px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: var(--surface-muted);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        .status-dot.online { background: var(--ok); }
+        .status-dot.offline { background: var(--err); }
+
+        .btn {
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 500;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn:hover { background: var(--surface-muted); border-color: #cbd5e1; }
+
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+        .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr);
+            gap: 16px;
+            padding: 16px 20px;
+            min-height: 0;
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--surface-muted);
+            flex-shrink: 0;
+        }
+
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            border: 1px solid #fed7aa;
+        }
+
+        #chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .empty-state {
+            margin: auto;
+            text-align: center;
+            max-width: 480px;
+            color: var(--text-muted);
+        }
+
+        .empty-state h2 {
+            color: var(--text);
+            font-size: 18px;
+            margin-bottom: 6px;
+        }
+
+        .empty-state p {
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 16px;
+        }
+
+        .sample-prompts {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .sample-chip {
+            background: var(--surface-muted);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 12px;
+            color: var(--text);
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+        }
+
+        .sample-chip:hover {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .msg-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .msg-row.user { align-items: flex-end; }
+        .msg-row.assistant { align-items: flex-start; }
+
+        .bubble {
+            max-width: 88%;
+            padding: 11px 15px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+            word-wrap: break-word;
+        }
+
+        .msg-row.user .bubble {
+            background: var(--user-bg);
+            color: var(--user-text);
+            border-bottom-right-radius: 4px;
+            white-space: pre-wrap;
+        }
+
+        .msg-row.assistant .bubble {
+            background: var(--surface-muted);
+            border: 1px solid var(--border);
+            border-bottom-left-radius: 4px;
+        }
+
+        .bubble p { margin-bottom: 8px; }
+        .bubble p:last-child { margin-bottom: 0; }
+        .bubble ul, .bubble ol { padding-left: 20px; margin: 6px 0; }
+        .bubble code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            background: #e2e8f0;
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        .bubble pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+        .bubble pre code { background: transparent; padding: 0; color: inherit; }
+
+        .pipeline-card {
+            width: 100%;
+            max-width: 88%;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            font-size: 12.5px;
+            overflow: hidden;
+        }
+
+        .pipeline-card summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 8px 12px;
+            background: var(--surface-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 600;
+            color: var(--text);
+            user-select: none;
+        }
+
+        .pipeline-card summary::-webkit-details-marker { display: none; }
+
+        .pipeline-summary-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pipeline-summary-meta {
+            font-weight: 500;
+            color: var(--text-muted);
+            font-size: 11.5px;
+        }
+
+        .step-list {
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-top: 1px solid var(--border);
+        }
+
+        .step-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            line-height: 1.45;
+        }
+
+        .step-icon {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            margin-top: 2px;
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+        }
+
+        .spinner {
+            width: 13px;
+            height: 13px;
+            border: 2px solid #cbd5e1;
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .step-body { flex: 1; min-width: 0; }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .step-title { font-weight: 600; color: var(--text); }
+        .step-duration { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .step-log { color: var(--text-muted); font-size: 12px; }
+        .step-detail { color: #334155; font-size: 12px; margin-top: 2px; word-break: break-word; }
+
+        .input-bar {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            background: var(--surface);
+            flex-shrink: 0;
+        }
+
+        #user-input {
+            flex: 1;
+            resize: none;
+            min-height: 42px;
+            max-height: 120px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            line-height: 1.4;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        #user-input:focus { border-color: var(--accent); }
+
+        #context-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .context-placeholder {
+            margin: auto;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 13px;
+            padding: 20px;
+        }
+
+        .doc-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            background: var(--surface-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .doc-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .doc-source {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        .doc-type-tag {
+            font-size: 10.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .doc-type-company { background: #dbeafe; color: #1d4ed8; }
+        .doc-type-products { background: #dcfce7; color: #15803d; }
+        .doc-type-employees { background: #f3e8ff; color: #7e22ce; }
+        .doc-type-contracts { background: #ffedd5; color: #c2410c; }
+
+        .doc-content {
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: #334155;
+            white-space: pre-wrap;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        @media (max-width: 900px) {
+            main { grid-template-columns: 1fr; }
+            .context-panel { max-height: 35vh; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <div class="brand-logo">I</div>
+            <div>
+                <h1>Insurellm Expert Assistant</h1>
+                <p>Advanced RAG · Guardrails · FastAPI + SSE Streaming</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div class="status-pill" id="health-pill">
+                <span class="status-dot" id="health-dot"></span>
+                <span id="health-text">Checking API...</span>
+            </div>
+            <a class="btn" href="/docs" target="_blank" rel="noopener">Swagger /docs</a>
+            <button class="btn" id="new-chat-btn" type="button">New Chat</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="panel">
+            <div class="panel-header">
+                <span>Conversation</span>
+                <span class="badge">POST /chat · SSE</span>
+            </div>
+            <div id="chat-box">
+                <div class="empty-state" id="empty-state">
+                    <h2>Ask anything about Insurellm</h2>
+                    <p>
+                        Every request runs through Input Guardrail, Query Rewriting, Dual Retrieval,
+                        LLM Reranking &amp; OOD Gate, Grounded Generation, and Output Guardrail in real time.
+                    </p>
+                    <div class="sample-prompts">
+                        <button class="sample-chip" type="button">When was Insurellm founded and by whom?</button>
+                        <button class="sample-chip" type="button">Compare Carllm and Homellm products</button>
+                        <button class="sample-chip" type="button">Who won the IIOTY 2023 award?</button>
+                    </div>
+                </div>
+            </div>
+            <form class="input-bar" id="chat-form">
+                <textarea
+                    id="user-input"
+                    rows="1"
+                    placeholder="Ask anything about Insurellm (Enter to send, Shift+Enter for new line)..."
+                ></textarea>
+                <button class="btn btn-primary" id="send-btn" type="submit">Send</button>
+            </form>
+        </section>
+
+        <aside class="panel context-panel">
+            <div class="panel-header">
+                <span>Retrieved Context</span>
+                <span class="badge" id="context-count">0 docs</span>
+            </div>
+            <div id="context-box">
+                <div class="context-placeholder">
+                    Retrieved Knowledge Base extracts will appear here as soon as Reranking completes.
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <script>
+        const chatBox = document.getElementById("chat-box");
+        const emptyState = document.getElementById("empty-state");
+        const contextBox = document.getElementById("context-box");
+        const contextCount = document.getElementById("context-count");
+        const chatForm = document.getElementById("chat-form");
+        const userInput = document.getElementById("user-input");
+        const sendBtn = document.getElementById("send-btn");
+        const newChatBtn = document.getElementById("new-chat-btn");
+        const healthDot = document.getElementById("health-dot");
+        const healthText = document.getElementById("health-text");
+
+        // Stateless conversation history managed on the client
+        let conversationHistory = [];
+        let isBusy = false;
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function renderMarkdown(text) {
+            if (window.marked && typeof window.marked.parse === "function") {
+                return window.marked.parse(text || "");
+            }
+            return escapeHtml(text || "").replace(/\n/g, "<br>");
+        }
+
+        function shortSource(path) {
+            if (!path) return "unknown";
+            const normalized = String(path).replace(/\\/g, "/");
+            const idx = normalized.indexOf("knowledge-base/");
+            return idx >= 0 ? normalized.slice(idx) : normalized.split("/").slice(-2).join("/");
+        }
+
+        async function checkHealth() {
+            try {
+                const res = await fetch("/health");
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                healthDot.className = "status-dot online";
+                healthText.textContent = `API Online · ${data.vector_count} vectors`;
+            } catch (err) {
+                healthDot.className = "status-dot offline";
+                healthText.textContent = "API Offline";
+            }
+        }
+
+        function renderContext(docs, placeholderText) {
+            if (!docs || docs.length === 0) {
+                contextCount.textContent = "0 docs";
+                contextBox.innerHTML = `<div class="context-placeholder">${escapeHtml(
+                    placeholderText || "No Knowledge Base context used for this response."
+                )}</div>`;
+                return;
+            }
+
+            contextCount.textContent = `${docs.length} docs`;
+            contextBox.innerHTML = docs.map((doc, idx) => {
+                const dtype = (doc.doc_type || "doc").toLowerCase();
+                const chunkLabel = doc.chunk_index !== null && doc.chunk_index !== undefined
+                    ? ` #${doc.chunk_index}`
+                    : "";
+                return `
+                    <article class="doc-card">
+                        <div class="doc-meta">
+                            <span class="doc-source">[${idx + 1}] ${escapeHtml(shortSource(doc.source))}${chunkLabel}</span>
+                            <span class="doc-type-tag doc-type-${escapeHtml(dtype)}">${escapeHtml(dtype)}</span>
+                        </div>
+                        <div class="doc-content">${escapeHtml(doc.content)}</div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function appendUserBubble(text) {
+            if (emptyState) emptyState.style.display = "none";
+            const row = document.createElement("div");
+            row.className = "msg-row user";
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.textContent = text;
+            row.appendChild(bubble);
+            chatBox.appendChild(row);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function createAssistantTurn() {
+            const row = document.createElement("div");
+            row.className = "msg-row assistant";
+
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            bubble.style.display = "none";
+
+            const details = document.createElement("details");
+            details.className = "pipeline-card";
+            details.open = true;
+            details.innerHTML = `
+                <summary>
+                    <span class="pipeline-summary-left">
+                        <span class="spinner" data-role="summary-spinner"></span>
+                        <span data-role="summary-title">RAG Pipeline</span>
+                    </span>
+                    <span class="pipeline-summary-meta" data-role="summary-meta">Running...</span>
+                </summary>
+                <div class="step-list" data-role="step-list"></div>
+            `;
+
+            row.appendChild(bubble);
+            row.appendChild(details);
+            chatBox.appendChild(row);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            return {
+                row,
+                bubble,
+                details,
+                summarySpinner: details.querySelector('[data-role="summary-spinner"]'),
+                summaryMeta: details.querySelector('[data-role="summary-meta"]'),
+                stepList: details.querySelector('[data-role="step-list"]'),
+                stepEls: {},
+            };
+        }
+
+        function upsertStep(turn, event) {
+            const stepId = event.step_id || `step-${Object.keys(turn.stepEls).length}`;
+            let el = turn.stepEls[stepId];
+
+            if (!el) {
+                el = document.createElement("div");
+                el.className = "step-item";
+                el.innerHTML = `
+                    <div class="step-icon" data-role="icon"><span class="spinner"></span></div>
+                    <div class="step-body">
+                        <div class="step-header">
+                            <span class="step-title" data-role="title"></span>
+                            <span class="step-duration" data-role="duration"></span>
+                        </div>
+                        <div class="step-log" data-role="log"></div>
+                        <div class="step-detail" data-role="detail"></div>
+                    </div>
+                `;
+                turn.stepEls[stepId] = el;
+                turn.stepList.appendChild(el);
+            }
+
+            el.querySelector('[data-role="title"]').textContent = event.title || stepId;
+            el.querySelector('[data-role="log"]').textContent = event.log || "";
+            el.querySelector('[data-role="detail"]').textContent = event.content || "";
+
+            if (event.type === "step_start") {
+                turn.summaryMeta.textContent = `${event.title}: ${event.log}`;
+            } else if (event.type === "step_end") {
+                const blocked = String(event.log || "").toLowerCase().includes("blocked");
+                el.querySelector('[data-role="icon"]').innerHTML = blocked
+                    ? '<span style="color:#dc2626;font-weight:700;">✕</span>'
+                    : '<span style="color:#16a34a;font-weight:700;">✓</span>';
+                if (event.duration !== undefined && event.duration !== null) {
+                    el.querySelector('[data-role="duration"]').textContent = `${event.duration}s`;
+                }
+                if (Array.isArray(event.docs)) {
+                    renderContext(event.docs);
+                }
+            }
+
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendMessage(text) {
+            const question = text.trim();
+            if (!question || isBusy) return;
+
+            isBusy = true;
+            sendBtn.disabled = true;
+            userInput.value = "";
+            userInput.style.height = "42px";
+
+            appendUserBubble(question);
+            conversationHistory.push({ role: "user", content: question });
+
+            const turn = createAssistantTurn();
+            renderContext([], "Searching Knowledge Base...");
+
+            try {
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        messages: conversationHistory,
+                        stream: true,
+                    }),
+                });
+
+                if (!response.ok) {
+                    const errBody = await response.json().catch(() => ({}));
+                    throw new Error(errBody.error || errBody.detail || `HTTP ${response.status}`);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() || "";
+
+                    for (const rawLine of lines) {
+                        const line = rawLine.trim();
+                        if (!line.startsWith("data: ")) continue;
+
+                        const payload = line.slice(6);
+                        if (payload === "[DONE]") continue;
+
+                        let event;
+                        try {
+                            event = JSON.parse(payload);
+                        } catch {
+                            continue;
+                        }
+
+                        if (event.type === "step_start" || event.type === "step_end") {
+                            upsertStep(turn, event);
+                        } else if (event.type === "final") {
+                            turn.bubble.style.display = "block";
+                            turn.bubble.innerHTML = renderMarkdown(event.answer || "");
+
+                            turn.summarySpinner.outerHTML = '<span style="color:#16a34a;font-weight:700;">✓</span>';
+                            const dur = event.total_duration !== undefined ? ` · ${event.total_duration}s` : "";
+                            turn.summaryMeta.textContent = `${event.summary_log || "Completed"}${dur}`;
+                            turn.details.open = false;
+
+                            renderContext(event.docs || []);
+                            conversationHistory.push({ role: "assistant", content: event.answer || "" });
+                            chatBox.scrollTop = chatBox.scrollHeight;
+                        } else if (event.type === "error") {
+                            throw new Error(event.error || "Unknown pipeline error");
+                        }
+                    }
+                }
+            } catch (err) {
+                turn.bubble.style.display = "block";
+                turn.bubble.innerHTML = `<span style="color:#dc2626;">Error: ${escapeHtml(err.message)}</span>`;
+                if (turn.summarySpinner && turn.summarySpinner.parentNode) {
+                    turn.summarySpinner.outerHTML = '<span style="color:#dc2626;font-weight:700;">✕</span>';
+                }
+                turn.summaryMeta.textContent = "Failed";
+                // Remove the failed user turn so retry stays clean
+                conversationHistory.pop();
+            } finally {
+                isBusy = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        chatForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            sendMessage(userInput.value);
+        });
+
+        userInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage(userInput.value);
+            }
+        });
+
+        userInput.addEventListener("input", () => {
+            userInput.style.height = "42px";
+            userInput.style.height = `${Math.min(userInput.scrollHeight, 120)}px`;
+        });
+
+        document.querySelectorAll(".sample-chip").forEach((chip) => {
+            chip.addEventListener("click", () => sendMessage(chip.textContent));
+        });
+
+        newChatBtn.addEventListener("click", () => {
+            if (isBusy) return;
+            conversationHistory = [];
+            chatBox.querySelectorAll(".msg-row").forEach((row) => row.remove());
+            if (emptyState) emptyState.style.display = "block";
+            renderContext([], "Retrieved Knowledge Base extracts will appear here as soon as Reranking completes.");
+            userInput.focus();
+        });
+
+        checkHealth();
+    </script>
+</body>
+</html>

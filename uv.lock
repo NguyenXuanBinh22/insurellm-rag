@@ -1605,7 +1605,9 @@ source = { virtual = "." }
 dependencies = [
     { name = "chromadb" },
     { name = "datasets" },
+    { name = "fastapi" },
     { name = "gradio" },
+    { name = "jinja2" },
     { name = "langchain" },
     { name = "langchain-chroma" },
     { name = "langchain-community" },
@@ -1627,13 +1629,16 @@ dependencies = [
     { name = "sentence-transformers" },
     { name = "tenacity" },
     { name = "tiktoken" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "chromadb", specifier = ">=1.1.0" },
     { name = "datasets", specifier = "==3.6.0" },
+    { name = "fastapi", specifier = ">=0.141.1" },
     { name = "gradio", specifier = ">=5.47.2,<6.0" },
+    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "langchain", specifier = ">=0.3.27" },
     { name = "langchain-chroma", specifier = ">=0.2.6" },
     { name = "langchain-community", specifier = ">=0.3.30,<0.4.2" },
@@ -1653,6 +1658,7 @@ requires-dist = [
     { name = "sentence-transformers", specifier = ">=5.1.1" },
     { name = "tenacity", specifier = ">=8.0.0" },
     { name = "tiktoken", specifier = ">=0.11.0" },
+    { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 
 [[package]]

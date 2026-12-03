@@ -1,13 +1,14 @@
 # Insurellm Expert Assistant (RAG System)
 
-Hệ thống hỏi đáp chuyên gia sử dụng kiến trúc Advanced RAG (Retrieval-Augmented Generation) cho công ty công nghệ bảo hiểm Insurellm. Dự án tích hợp đầy đủ từ khâu Semantic Chunking, Dual Retrieval với ngưỡng cosine similarity, LLM Reranking & Out-of-Domain Relevance Gate, Guardrails 2 đầu (Input/Output), giao diện chat Gradio hiển thị tiến trình từng bước RAG theo thời gian thực ngay dưới mỗi phản hồi của bot, cùng 5 bộ đánh giá chất lượng toàn diện trên Dashboard và CLI.
+Hệ thống hỏi đáp chuyên gia sử dụng kiến trúc Advanced RAG (Retrieval-Augmented Generation) cho công ty công nghệ bảo hiểm Insurellm. Dự án tích hợp đầy đủ từ khâu Semantic Chunking, Dual Retrieval với ngưỡng cosine similarity, LLM Reranking & Out-of-Domain Relevance Gate, Guardrails 2 đầu (Input/Output), backend API chuẩn REST/SSE bằng FastAPI (`POST /chat` hỗ trợ cả streaming thời gian thực và JSON, `GET /health`, Pydantic schemas & Swagger `/docs`) kết nối với giao diện Web Chat SSE và Gradio hiển thị tiến trình từng bước RAG ngay dưới mỗi phản hồi của bot, cùng 5 bộ đánh giá chất lượng toàn diện trên Dashboard và CLI.
 
 ---
 
 ## Demo
-
-- **Video demo hệ thống:** [Xem video demo trên Google Drive](https://drive.google.com/file/d/1FWHn-o1cLhzU8U40nltBA4gqMmJih6vK/view?usp=sharing)
+- **Video demo hệ thống API (FastAPI + SSE):** [Xem video demo API trên Google Drive](https://drive.google.com/file/d/1uJtrW3iaBWqX-4ek8NjzfUpx6LuNfE-A/view?usp=sharing)
+- **Video demo hệ thống bằng Gradio:** [Xem video demo trên Google Drive](https://drive.google.com/file/d/1FWHn-o1cLhzU8U40nltBA4gqMmJih6vK/view?usp=sharing)
 - **Video demo đánh giá hệ thống RAG EVALUATION** [Video demo đánh giá trên Google Drive](https://drive.google.com/file/d/1pW3E1e4uulZ1uRr6NlxJ23p4PVWNoepd/view?usp=sharing)
+
 
 ---
 
@@ -79,6 +80,20 @@ Module gọn nhẹ dùng chung được cho cả OpenAI và Ollama LangChain cha
   - **Cột phải (`Retrieved Context`)**: Cập nhật ngay các đoạn trích và đường dẫn nguồn (`source`) ngay sau bước `Reranking & Relevance Gate`, trước khi sinh câu trả lời xong.
 - Hàm `extract_chat_history` tự động loại bỏ các thẻ tiến trình khỏi lịch sử hội thoại khi gửi qua các lượt hỏi tiếp theo.
 
+### E. Kiến trúc API & SSE Streaming (`main.py`, `api/`)
+- **Phân tách trách nhiệm:**
+  - `main.py`: Entry point khởi chạy Uvicorn (`HOST`, `PORT`, `RELOAD` qua biến môi trường).
+  - `api/schemas.py`: Định nghĩa Pydantic contract (`ChatRequest`, `ChatResponse`, `HealthResponse`, `DocumentItem`, `StepSummary`) và các hàm adapter (`split_conversation` tách `(question, history)` từ `messages` chuẩn OpenAI; `serialize_document` / `serialize_event` chuyển LangChain `Document` sang JSON-safe).
+  - `api/app.py`: Tầng FastAPI cấu hình `lifespan` (kiểm tra ChromaDB khi startup), `CORSMiddleware`, và tài liệu tự động tại `/docs`.
+  - `api/templates/index.html`: Giao diện Web Chat 2 cột tiêu thụ luồng SSE thời gian thực.
+- **Endpoints chính:**
+  - `GET /`: Trả về giao diện Web Chat (`include_in_schema=False`).
+  - `GET /health`: Trả về trạng thái server và số lượng vector hiện có trong ChromaDB (`HealthResponse`).
+  - `POST /chat`: Hỗ trợ 2 chế độ trên cùng endpoint qua cờ `stream`:
+    - `stream=true` (mặc định): Trả `StreamingResponse` (`text/event-stream`), phát từng event bước RAG ngay khi hoàn thành và kết thúc bằng `[DONE]`.
+    - `stream=false`: Gom các bước và kết quả cuối thành một JSON `ChatResponse`.
+- **Xử lý Blocking I/O:** Pipeline RAG đồng bộ (`answer_question_stream`) được chạy trong worker thread riêng kết hợp `queue.Queue` (nhánh SSE) hoặc `loop.run_in_executor` (nhánh JSON) để không làm block Event Loop của Uvicorn.
+
 ---
 
 ## 3. Hệ thống Đánh giá & Dashboard (`evaluator.py`, `evaluation/`)
@@ -114,7 +129,14 @@ Dự án hỗ trợ **5 bộ đánh giá** độc lập qua CLI và tích hợp 
 
 ```text
 insurellm-rag/
-├── app.py                          # Giao diện chat Gradio (stream RAG Pipeline dưới mỗi bot response)
+├── main.py                         # Entry point chạy FastAPI server (Uvicorn)
+├── api/
+│   ├── __init__.py
+│   ├── schemas.py                  # Pydantic schemas (ChatRequest/ChatResponse) & LangChain Document serializer
+│   ├── app.py                      # FastAPI app (/, /health, /chat với SSE Thread+Queue & JSON, CORS, Swagger /docs)
+│   └── templates/
+│       └── index.html              # Giao diện Web Chat 2 cột đọc luồng SSE thời gian thực
+├── app.py                          # Giao diện chat Gradio (chạy song song để đối chiếu)
 ├── evaluator.py                    # Gradio Dashboard đánh giá Retrieval, Answer, RAGAS, OOD & Guardrails
 ├── pyproject.toml                  # Khai báo dự án & dependencies (tương thích uv)
 ├── uv.lock                         # Lockfile cố định phiên bản thư viện
@@ -165,7 +187,27 @@ OPENAI_API_KEY=your_openai_api_key_here
 
 ### Bước 4: Chạy ứng dụng & các bộ đánh giá
 
-- **Chạy giao diện Chat RAG (Gradio):**
+- **Chạy FastAPI Server + Giao diện Web SSE (khuyến nghị):**
+  ```bash
+  uv run main.py
+  ```
+  - Giao diện Web Chat: `http://localhost:8000`
+  - Tài liệu & test API tự động (Swagger UI): `http://localhost:8000/docs`
+  - Health check: `GET http://localhost:8000/health`
+  - Chat Endpoint (`POST /chat`, hỗ trợ `stream: true` qua SSE hoặc `stream: false` trả JSON):
+    ```bash
+    # Chế độ SSE streaming
+    curl -N -X POST http://localhost:8000/chat \
+      -H "Content-Type: application/json" \
+      -d '{"messages": [{"role": "user", "content": "When was Insurellm founded?"}], "stream": true}'
+
+    # Chế độ JSON (non-stream)
+    curl -X POST http://localhost:8000/chat \
+      -H "Content-Type: application/json" \
+      -d '{"messages": [{"role": "user", "content": "When was Insurellm founded?"}], "stream": false}'
+    ```
+
+- **Chạy giao diện Chat RAG (Gradio cũ):**
   ```bash
   uv run app.py
   ```
